@@ -68,6 +68,9 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stro
 .brand h1{font:700 32px/1 "Bodoni Moda",Didot,Georgia,serif;letter-spacing:-.01em;color:var(--acc)}
 .brand span{color:var(--mute);font-size:14px}
 .pill{font-size:13px;color:var(--mute);border:1px solid var(--line);border-radius:99px;padding:5px 11px;white-space:nowrap}
+.aib{min-height:44px;min-width:64px;padding:0 16px;border-radius:99px;border:1.5px solid var(--acc);background:transparent;color:var(--acc);font-weight:700;font-size:15px;white-space:nowrap}
+.aib.on{background:var(--acc);color:var(--acc-ink)}
+.aib.busy{background:var(--lilac);color:var(--lilac-ink);border-color:var(--lilac-ink)}
 .pill.ai{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 40%,transparent)}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 20px;border-radius:99px;border:1px solid var(--line);background:var(--bg);font-weight:600;font-size:15px;white-space:nowrap}
 .btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -92,6 +95,7 @@ body{min-height:100vh;background-attachment:fixed;background-image:radial-gradie
   <div class="brand"><h1>Christa’s</h1><span>Costume studio</span></div>
   <span class="pill" id="sync">Opening wardrobe…</span>
   <span class="pill" id="aiPill">Built-in stylist</span>
+  <button class="aib" id="aiBtn" data-act="ai" hidden>AI off</button>
   <button class="ib" data-act="settings" aria-label="Settings and backup"><svg class="i"><use href="#i-gear"/></svg></button>
 </header>
 <div class="note" id="note" role="status"></div>
@@ -225,7 +229,7 @@ body{min-height:100vh;background-attachment:fixed;background-image:radial-gradie
       </div>
       <label class="fld"><span>Theme or story</span><input type="text" id="theme" placeholder="e.g. Victorian ghost at a jazz club" maxlength="140"></label>
       <div class="wrap" id="presets"></div>
-      <div class="fld"><span>Occasion</span><div class="wrap" id="occ"></div></div>
+      <div class="fld"><span>Occasion <i style="font-style:normal;font-weight:400">(optional, tap again to clear)</i></span><div class="wrap" id="occ"></div></div>
       <label class="tog">Favourites only<input type="checkbox" id="favOnly"></label>
       <label class="tog">Build around flagged pieces<input type="checkbox" id="flagFirst"></label>
       <div class="fld"><span>Must include</span><div class="must" id="must"></div></div>
@@ -286,7 +290,8 @@ body{min-height:100vh;background-attachment:fixed;background-image:radial-gradie
 .cols i{width:22px;height:22px;border-radius:50%;border:1px solid rgba(0,0,0,.15)}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .danger{color:#c0392b}
-.catrow{display:grid;grid-template-columns:minmax(0,1fr) 150px 48px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.catrow{display:grid;grid-template-columns:minmax(0,1fr) 140px 70px 48px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.catrow label{display:flex;align-items:center;gap:4px;font-size:13px;color:var(--mute)}.catrow input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--acc)}
 .catrow input,.catrow select{min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font-size:16px;width:100%}
 .pickgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}
 .pk{position:relative;border:2px solid transparent;border-radius:16px;background:var(--tile);padding:6px;text-align:left}
@@ -339,8 +344,15 @@ const isHex=h=>/^#[0-9a-f]{6}$/i.test(String(h||''));
 const SLOTS={full:'Full-length (dress, jumpsuit)',top:'Top',bottom:'Bottom',outer:'Outer layer',feet:'Footwear',bag:'Bag',head:'Headwear',acc:'Accessory / jewellery'};
 const DEFAULT_CATS=[['Dresses','full'],['Tops','top'],['Pants','bottom'],['Skirts','bottom'],['Jackets & coats','outer'],['Shoes','feet'],['Bags','bag'],['Hats','head'],['Jewellery','acc'],['Accessories','acc']];
 const PRESETS=['Victorian ghost','90s rave','Garden party','Cyber noir','Desert nomad','Old Hollywood','Folk festival','Space pirate'];
-const OCC=['Any','Day out','Evening','Party','Stage','Festival','Work'];
-const S={view:'wardrobe',cat:'all',wf:'all',q:'',lf:'all',mode:'cohesive',occ:'Any',count:4,must:new Set(),results:[],busy:false,note:''};
+const OCC=['Casual','Outing','Family-friendly','Wedding'];
+const INDIAN_CATS=[['Sarees','full'],['Lehengas','full'],['Kurtas & suits','full'],['Blouses & cholis','top'],['Dupattas','outer'],['Ethnic jewellery','acc'],['Ethnic footwear','feet'],['Potli bags','bag']];
+const WEAR={western:'Western',indian:'Indian traditional','indo-western':'Indo-western'};
+const OCCP={
+ 'Casual':{f:{casual:1,smart:.6,formal:.1,festive:0,costume:.2},w:{western:1,'indo-western':.8,indian:.35},prompt:'a relaxed casual everyday outfit',p:{outer:.35,bag:.6,head:.3,acc:1}},
+ 'Outing':{f:{casual:.8,smart:1,formal:.45,festive:.2,costume:.3},w:{western:1,'indo-western':.9,indian:.5},prompt:'a stylish outfit for going out with friends',p:{outer:.45,bag:.8,head:.25,acc:1}},
+ 'Family-friendly':{f:{casual:.6,smart:1,formal:.6,festive:.6,costume:.1},w:{western:.85,'indo-western':1,indian:.9},prompt:'a modest, elegant, family-friendly outfit',p:{outer:.5,bag:.6,head:.08,acc:1}},
+ 'Wedding':{f:{casual:0,smart:.3,formal:.75,festive:1,costume:.2},w:{indian:1,'indo-western':.7,western:.12},prompt:'a festive traditional Indian wedding outfit with embroidery and jewellery',p:{outer:.75,bag:.85,head:.04,acc:2}}};
+const S={view:'wardrobe',cat:'all',wf:'all',q:'',lf:'all',mode:'cohesive',occ:'',count:4,must:new Set(),results:[],busy:false,note:''};
 let toastT;
 function toast(m){const t=$('#toast');t.textContent=m;clearTimeout(toastT);toastT=setTimeout(()=>t.textContent='',3200)}
 function note(m){S.note=m;$('#note').textContent=m}
@@ -398,12 +410,20 @@ const items=()=>all('item').sort((a,b)=>(b.created||0)-(a.created||0));
 const looks=()=>all('look').sort((a,b)=>(b.created||0)-(a.created||0));
 const catOf=it=>{const c=Store.docs.get(it.cat);return c&&c.kind==='cat'?c:null};
 const slotOf=it=>catOf(it)?.slot||it.slot||'acc';
+const wearOf=it=>it.wear||catOf(it)?.wear||'western';
+function occFit(it,occ){const p=OCCP[occ];if(!p)return .5;const f=it.formality&&p.f[it.formality]!=null?p.f[it.formality]:.5,w=p.w[wearOf(it)]??.5;return (f+w*1.4)/2.4}
 const wornCount=id=>looks().reduce((n,l)=>n+((l.items||[]).includes(id)?(l.worn||[]).length:0),0);
 
 async function seed(){
-  if(cats().length||Store.docs.has('meta_seed'))return;
-  let i=0;for(const [name,slot] of DEFAULT_CATS){await Store.put(rid('cat'),{kind:'cat',name,slot,order:i++}).catch(()=>{})}
-  await Store.put('meta_seed',{kind:'meta',seeded:true}).catch(()=>{});
+  if(!cats().length&&!Store.docs.has('meta_seed')){
+    let i=0;for(const [name,slot] of DEFAULT_CATS){await Store.put(rid('cat'),{kind:'cat',name,slot,order:i++}).catch(()=>{})}
+    await Store.put('meta_seed',{kind:'meta',seeded:true}).catch(()=>{});
+  }
+  if(!Store.docs.has('meta_seed2')){
+    const have=new Set(cats().map(c=>c.name.toLowerCase()));let o=Math.max(0,...cats().map(c=>c.order??0))+1;
+    for(const [name,slot] of INDIAN_CATS){if(!have.has(name.toLowerCase()))await Store.put(rid('cat'),{kind:'cat',name,slot,wear:'indian',order:o++}).catch(()=>{})}
+    await Store.put('meta_seed2',{kind:'meta',seeded:true}).catch(()=>{});
+  }
 }
 
 /* ---------- AI ---------- */
@@ -477,7 +497,7 @@ async function aiTag(cut,hint){
   const blob=await toBlob(onWhite(cut),'image/jpeg',.86),names=cats().map(c=>c.name);
   const prompt=`You are a fashion archivist cataloguing ONE garment or accessory for a personal wardrobe app. The photo shows it cut out on white.
 Reply with ONLY a JSON object, no other text:
-{"name":"short evocative name, 2-5 words, e.g. Ivory silk slip dress","category":"exactly one of ${JSON.stringify(names)}","slot":"one of full|top|bottom|outer|feet|bag|head|acc","type":"specific garment type","colors":[{"name":"fashion colour name","hex":"#rrggbb"}],"texture":"fabric or material feel","pattern":"solid, floral, stripe…","silhouette":"A-line, oversized, fitted…","formality":"casual|smart|formal|costume","seasons":["spring","summer","autumn","winter"],"styleTags":["3 to 6 short style words"]}
+{"name":"short evocative name, 2-5 words, e.g. Ivory silk slip dress","category":"exactly one of ${JSON.stringify(names)}","slot":"one of full|top|bottom|outer|feet|bag|head|acc","type":"specific garment type","colors":[{"name":"fashion colour name","hex":"#rrggbb"}],"texture":"fabric or material feel","pattern":"solid, floral, stripe…","silhouette":"A-line, oversized, fitted…","formality":"casual|smart|formal|festive|costume","wear":"western|indian|indo-western","seasons":["spring","summer","autumn","winter"],"styleTags":["3 to 6 short style words"]}
 Give up to 3 colours, most dominant first. Pixel-measured colours for reference: ${hint||'n/a'}.`;
   return AI.sample.json(prompt,{images:[blob],modelTier:'quick'});
 }
@@ -508,21 +528,27 @@ async function runQueue(){
       set('Reading photo',12);
       const img=await fileImg(j.file),orig=scaled(img,1600),work=scaled(img,900);
       set('Removing background',30);await new Promise(r=>setTimeout(r,30));
-      const cut=cutout(work,26)||trim(work);
-      const cutDone=cut!==work&&cut.width&&!(cut.width===work.width&&cut.height===work.height);
+      if(OD.on&&OD.state!=='ready')await odLoad();
+      let cut=null;
+      if(odReady()){set('AI is cutting out the garment',30);try{cut=await odCutout(scaled(img,1024))}catch(e){console.warn(e)}}
+      cut=cut||cutout(work,26)||trim(work);
+      const cutDone=!!cut&&!(cut.width===work.width&&cut.height===work.height)||odReady();
       j.thumb=cut.toDataURL('image/png');
       const colors=dominant(cut);
       set('Saving',55);
       const [origId,imgId]=await Promise.all([Store.upload(await toBlob(orig,'image/jpeg',.88)),Store.upload(await toBlob(cut,'image/png'))]);
       const fallbackCat=S.cat!=='all'&&S.cat!=='none'?S.cat:'';
       let doc={kind:'item',name:j.name,cat:fallbackCat,slot:'top',img:imgId,orig:origId,w:cut.width,h:cut.height,colors,type:'',texture:'',pattern:'',silhouette:'',formality:'',seasons:[],tags:[],notes:'',fav:false,flag:false,flagNote:'',cut:cutDone?26:0,created:Date.now(),ai:false};
-      if(AI.sample&&AI.images){
+      if(odReady()){
+        set('AI is reading the garment',75);
+        try{const t=await odTag(cut,colors);doc={...doc,...t,cat:t.cat||doc.cat,name:doc.name&&!/^(img|image|photo|dsc|pxl|\d)/i.test(doc.name)?doc.name:t.name}}catch(e){console.warn(e)}
+      }else if(AI.sample&&AI.images){
         set('Claude is reading the garment',75);
         try{
           const t=await aiTag(cut,colors.map(c=>c.hex).join(', '));
           if(t&&typeof t==='object'){
             const cl=Array.isArray(t.colors)?t.colors.filter(c=>c&&isHex(c.hex)).slice(0,3).map(c=>({name:String(c.name||colorName(c.hex)).slice(0,30),hex:c.hex})):[];
-            doc={...doc,name:String(t.name||doc.name).slice(0,60),cat:resolveCat(t.category,t.slot),type:String(t.type||'').slice(0,60),texture:String(t.texture||'').slice(0,40),pattern:String(t.pattern||'').slice(0,40),silhouette:String(t.silhouette||'').slice(0,40),formality:String(t.formality||'').slice(0,20),seasons:Array.isArray(t.seasons)?t.seasons.map(String).slice(0,4):[],tags:Array.isArray(t.styleTags)?t.styleTags.map(s=>String(s).slice(0,24)).slice(0,6):[],colors:cl.length?cl:colors,ai:true};
+            doc={...doc,name:String(t.name||doc.name).slice(0,60),cat:resolveCat(t.category,t.slot),type:String(t.type||'').slice(0,60),texture:String(t.texture||'').slice(0,40),pattern:String(t.pattern||'').slice(0,40),silhouette:String(t.silhouette||'').slice(0,40),formality:String(t.formality||'').slice(0,20),wear:['western','indian','indo-western'].includes(t.wear)?t.wear:'',seasons:Array.isArray(t.seasons)?t.seasons.map(String).slice(0,4):[],tags:Array.isArray(t.styleTags)?t.styleTags.map(s=>String(s).slice(0,24)).slice(0,6):[],colors:cl.length?cl:colors,ai:true};
           }
         }catch(e){aiOff(e);if(e?.code==='rate_limited')toast(aiMsg(e))}
       }
@@ -538,57 +564,125 @@ async function runQueue(){
   if(unfiled&&S.cat==='all'){S.cat='none';S.sel=new Set();schedule();toast(`New pieces are in Uncategorised. Select them and choose “Move to…”`)}
 }
 
+/* ---------- on-device AI (standalone app only) ---------- */
+const FCLIP='Marqo/marqo-fashionCLIP',RMBG='briaai/RMBG-1.4';
+const OD={on:false,state:'off',pct:0,tcache:new Map(),err:''};
+try{OD.on=!window.claude&&localStorage.getItem('christas-ai')==='on'}catch{}
+const odReady=()=>OD.on&&OD.state==='ready';
+function aiBtn(){const b=$('#aiBtn');if(!b)return;b.hidden=!!window.claude;b.classList.toggle('on',OD.on&&OD.state==='ready');b.classList.toggle('busy',OD.state==='loading');b.textContent=OD.state==='loading'?`AI ${OD.pct}%`:OD.on&&OD.state==='ready'?'AI on':OD.on&&OD.state==='error'?'AI !':'AI off'}
+async function odLoad(){
+  if(OD.state==='ready')return true;if(OD.loading)return OD.loading;
+  OD.state='loading';OD.pct=0;aiBtn();
+  OD.loading=(async()=>{try{
+    const T=OD.T=await import('./ai.js');T.env.allowLocalModels=false;
+    const files={};const prog=p=>{if(p&&p.status==='progress'&&p.total){files[(p.name||'')+'/'+(p.file||'')]=[p.loaded||0,p.total];let l=0,t=0;for(const [a,b] of Object.values(files)){l+=a;t+=b}const v=Math.min(99,Math.round(l/t*100));if(v!==OD.pct){OD.pct=v;aiBtn()}}};
+    const opt={dtype:'q8',device:'wasm',progress_callback:prog};
+    const [rm,rmp,tok,txt,proc,vis]=await Promise.all([
+      T.AutoModel.from_pretrained(RMBG,{...opt,config:{model_type:'custom'}}),
+      T.AutoProcessor.from_pretrained(RMBG,{config:{do_normalize:true,do_pad:false,do_rescale:true,do_resize:true,image_mean:[.5,.5,.5],feature_extractor_type:'ImageFeatureExtractor',image_std:[1,1,1],resample:2,rescale_factor:1/255,size:{width:1024,height:1024}}}),
+      T.AutoTokenizer.from_pretrained(FCLIP,{progress_callback:prog}),
+      T.CLIPTextModelWithProjection.from_pretrained(FCLIP,opt),
+      T.AutoProcessor.from_pretrained(FCLIP,{progress_callback:prog}),
+      T.CLIPVisionModelWithProjection.from_pretrained(FCLIP,opt)]);
+    Object.assign(OD,{rm,rmp,tok,txt,proc,vis,state:'ready',err:''});return true;
+  }catch(e){console.error(e);OD.state='error';OD.err=String(e?.message||e).slice(0,200);return false}
+  finally{OD.loading=null;aiBtn()}})();
+  return OD.loading;
+}
+const norm=a=>{let s=0;for(let i=0;i<a.length;i++)s+=a[i]*a[i];s=Math.sqrt(s)||1;return Float32Array.from(a,v=>v/s)};
+const dot=(a,b)=>{let s=0;const n=Math.min(a.length,b.length);for(let i=0;i<n;i++)s+=a[i]*b[i];return s};
+async function odImageVec(cut){const img=OD.T.RawImage.fromCanvas(onWhite(cut,512));const inp=await OD.proc(img);const {image_embeds}=await OD.vis(inp);return norm(image_embeds.data)}
+async function odTextVecs(texts){
+  const need=[...new Set(texts.filter(t=>!OD.tcache.has(t)))];
+  for(let i=0;i<need.length;i+=24){const part=need.slice(i,i+24),inp=OD.tok(part,{padding:true,truncation:true}),{text_embeds}=await OD.txt(inp),d=text_embeds.dims[1];part.forEach((t,k)=>OD.tcache.set(t,norm(text_embeds.data.slice(k*d,(k+1)*d))))}
+  return texts.map(t=>OD.tcache.get(t));
+}
+async function odCutout(src){
+  const T=OD.T,img=T.RawImage.fromCanvas(src),{pixel_values}=await OD.rmp(img),{output}=await OD.rm({input:pixel_values});
+  const mask=await T.RawImage.fromTensor(output[0].mul(255).to('uint8')).resize(src.width,src.height);
+  const c=document.createElement('canvas');c.width=src.width;c.height=src.height;const x=ctx2(c);x.drawImage(src,0,0);
+  const id=x.getImageData(0,0,c.width,c.height),d=id.data,m=mask.data,ch=mask.channels||1,N=c.width*c.height;let fg=0;
+  for(let i=0;i<N;i++){const a=m[i*ch];d[i*4+3]=Math.min(d[i*4+3],a);if(a>128)fg++}
+  if(fg<N*.02)return null;x.putImageData(id,0,0);return trim(c);
+}
+const TYPES=[['a dress','Dresses','full','western','dress'],['an evening gown','Dresses','full','western','gown'],['a jumpsuit','Dresses','full','western','jumpsuit'],['a top','Tops','top','western','top'],['a blouse','Tops','top','western','blouse'],['a t-shirt','Tops','top','western','tee'],['a shirt','Tops','top','western','shirt'],['a sweater','Tops','top','western','sweater'],['jeans','Pants','bottom','western','jeans'],['trousers','Pants','bottom','western','trousers'],['shorts','Pants','bottom','western','shorts'],['a skirt','Skirts','bottom','western','skirt'],['a jacket','Jackets & coats','outer','western','jacket'],['a coat','Jackets & coats','outer','western','coat'],['a blazer','Jackets & coats','outer','western','blazer'],['a cardigan','Jackets & coats','outer','western','cardigan'],['high heels','Shoes','feet','western','heels'],['sneakers','Shoes','feet','western','sneakers'],['boots','Shoes','feet','western','boots'],['sandals','Shoes','feet','western','sandals'],['ballet flats','Shoes','feet','western','flats'],['a handbag','Bags','bag','western','handbag'],['a clutch bag','Bags','bag','western','clutch'],['a backpack','Bags','bag','western','backpack'],['a hat','Hats','head','western','hat'],['a cap','Hats','head','western','cap'],['a necklace','Jewellery','acc','western','necklace'],['earrings','Jewellery','acc','western','earrings'],['a bracelet','Jewellery','acc','western','bracelet'],['a ring','Jewellery','acc','western','ring'],['a belt','Accessories','acc','western','belt'],['a scarf','Accessories','acc','western','scarf'],['sunglasses','Accessories','acc','western','sunglasses'],['a wristwatch','Accessories','acc','western','watch'],['an Indian saree','Sarees','full','indian','saree'],['an Indian lehenga choli','Lehengas','full','indian','lehenga'],['an Indian kurta','Kurtas & suits','full','indian','kurta'],['an anarkali suit','Kurtas & suits','full','indian','anarkali'],['a salwar kameez suit','Kurtas & suits','full','indian','salwar suit'],['a saree blouse','Blouses & cholis','top','indian','blouse'],['an embroidered dupatta','Dupattas','outer','indian','dupatta'],['jhumka earrings','Ethnic jewellery','acc','indian','jhumkas'],['Indian glass bangles','Ethnic jewellery','acc','indian','bangles'],['a kundan necklace','Ethnic jewellery','acc','indian','necklace'],['a maang tikka','Ethnic jewellery','acc','indian','maang tikka'],['embroidered juttis','Ethnic footwear','feet','indian','juttis'],['kolhapuri sandals','Ethnic footwear','feet','indian','kolhapuris'],['a potli bag','Potli bags','bag','indian','potli']];
+const FORMS=[['casual everyday clothing','casual'],['smart casual clothing','smart'],['formal evening wear','formal'],['festive embellished ethnic wear','festive']];
+const PATS=['solid colour','floral print','stripes','checks','polka dots','embroidery','sequins','animal print','paisley print'];
+const TEXS=['denim','cotton','silk','satin','wool knit','leather','lace','chiffon','velvet','linen','georgette'];
+const STYS=['romantic','minimal','bohemian','edgy','classic','sporty','vintage','glamorous','preppy','streetwear','feminine','cozy','festive','elegant'];
+function softTop(vec,labels,vecs){const s=vecs.map(v=>dot(vec,v)*100),m=Math.max(...s),e=s.map(x=>Math.exp(x-m)),t=e.reduce((a,b)=>a+b,0);return labels.map((l,i)=>({l,p:e[i]/t})).sort((a,b)=>b.p-a.p)}
+async function odTag(cut,colors){
+  const v=await odImageVec(cut);
+  const [tv,fv,pv,xv,sv]=await Promise.all([odTextVecs(TYPES.map(t=>'a photo of '+t[0])),odTextVecs(FORMS.map(f=>'a photo of '+f[0])),odTextVecs(PATS.map(x=>'clothing with '+x)),odTextVecs(TEXS.map(x=>'clothing made of '+x)),odTextVecs(STYS.map(x=>x+' style fashion'))]);
+  const ty=softTop(v,TYPES,tv)[0].l,fo=softTop(v,FORMS,fv)[0].l[1],pa=softTop(v,PATS,pv)[0].l,tx=softTop(v,TEXS,xv)[0].l,st=softTop(v,STYS,sv).slice(0,3).map(o=>o.l);
+  const col=colors?.[0]?.name||'';const name=(col?col+' ':'')+ty[4];
+  return{emb:Array.from(v,x=>Math.round(x*1e4)/1e4),name:name.charAt(0).toUpperCase()+name.slice(1),type:ty[4],cat:resolveCat(ty[1],ty[2]),wear:ty[3],formality:fo,pattern:pa==='solid colour'?'solid':pa,texture:tx==='wool knit'?'knit':tx,tags:st,ai:true,aiBy:'device'};
+}
+async function ensureVecs(list,onStep){let n=0;for(const it of list){if(Array.isArray(it.emb)&&it.emb.length)continue;try{const im=await loadImg(Store.url(it.img)),c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext('2d').drawImage(im,0,0);const v=await odImageVec(c),cur=Store.docs.get(it.id);if(cur){const emb=Array.from(v,x=>Math.round(x*1e4)/1e4);await Store.put(it.id,{...cur,emb}).catch(()=>{});it.emb=emb}}catch{}onStep?.(++n)}}
+
 /* ---------- styling engine ---------- */
 function pickBy(arr,score,temp=.35){if(!arr.length)return null;const s=arr.map(a=>({a,v:score(a)+Math.random()*temp})).sort((x,y)=>y.v-x.v);return s[0].a}
 function mainHex(it){return it?.colors?.[0]?.hex}
-function localLooks(pool,brief){
-  const by=s=>pool.filter(i=>slotOf(i)===s),mode=brief.mode,clash=mode==='mismatch';
-  const fulls=by('full'),tops=by('top'),bots=by('bottom'),out=[],seen=new Set();
-  const must=pool.filter(i=>brief.must.includes(i.id)),flagged=brief.flagFirst?pool.filter(i=>i.flag):[];
-  const fit=(anchor,c)=>{const h=harmony(mainHex(anchor),mainHex(c)),f=anchor.formality&&c.formality?(anchor.formality===c.formality?.3:0):.1,tx=anchor.texture&&c.texture&&anchor.texture===c.texture?.15:0;return clash?(1-h)+(anchor.pattern!==c.pattern?.3:0)-f:h+f+tx};
-  for(let n=0;n<brief.count*4&&out.length<brief.count;n++){
+function localLooks(pool,brief,z=()=>0){
+  const occ=brief.occ,P=OCCP[occ]?.p||{outer:.45,bag:.65,head:.25,acc:1},clash=brief.mode==='mismatch';
+  const pref=i=>(occ?occFit(i,occ)*1.3:0)+z(i);
+  const by=s=>pool.filter(i=>slotOf(i)===s);
+  let fulls=by('full'),tops=by('top');const bots=by('bottom');
+  if(occ==='Wedding'){const ind=a=>a.filter(i=>wearOf(i)!=='western');if(ind(fulls).length||ind(tops).length){fulls=ind(fulls);tops=ind(tops)}}
+  const out=[],seen=new Set(),must=pool.filter(i=>brief.must.includes(i.id)),flagged=brief.flagFirst?pool.filter(i=>i.flag):[];
+  const fit=(anchor,c)=>{const h=harmony(mainHex(anchor),mainHex(c)),f=anchor.formality&&c.formality?(anchor.formality===c.formality?.3:0):.1,tx=anchor.texture&&c.texture&&anchor.texture===c.texture?.15:0;return (clash?(1-h)+(anchor.pattern!==c.pattern?.3:0)-f:h+f+tx)+pref(c)*.9};
+  for(let n=0;n<brief.count*5&&out.length<brief.count;n++){
     const look=[...must];
-    const anchorPool=flagged.length?flagged:must.length?must:[];
+    const anchorPool=flagged.length?flagged:must;
     let anchor=anchorPool.length?anchorPool[n%anchorPool.length]:null;
     if(anchor&&!look.includes(anchor))look.push(anchor);
     const has=s=>look.some(i=>slotOf(i)===s);
     if(!has('full')&&!has('top')&&!has('bottom')){
-      if(fulls.length&&(!(tops.length&&bots.length)||Math.random()<.45))look.push(anchor?pickBy(fulls,c=>fit(anchor,c)):fulls[Math.floor(Math.random()*fulls.length)]);
-      else if(tops.length)look.push(anchor?pickBy(tops,c=>fit(anchor,c)):tops[Math.floor(Math.random()*tops.length)]);
+      const useFull=fulls.length&&(!(tops.length&&bots.length)||Math.random()<(occ==='Wedding'?.65:.45));
+      const base=useFull?fulls:tops;
+      if(base.length)look.push(anchor?pickBy(base,c=>fit(anchor,c),.5):pickBy(base,pref,clash?1.2:.7));
     }
     anchor=anchor||look[0];if(!anchor)break;
-    const add=(s,p)=>{if(has(s)||Math.random()>p)return;const c=pickBy(by(s).filter(i=>!look.includes(i)),x=>fit(anchor,x),clash?.8:.35);if(c)look.push(c)};
+    const add=(s,p)=>{if(has(s)||Math.random()>p)return;const c=pickBy(by(s).filter(i=>!look.includes(i)),x=>fit(anchor,x),clash?.8:.35);if(c&&(!occ||occFit(c,occ)>=.3))look.push(c)};
     if(has('top')&&!has('full'))add('bottom',1);
     if(has('bottom')&&!has('full'))add('top',1);
-    add('feet',.95);add('outer',clash?.7:.45);add('bag',.65);add('head',clash?.6:.25);
-    const accs=by('acc').filter(i=>!look.includes(i));for(let k=0;k<(clash?2:1)&&accs.length;k++){const c=pickBy(accs.filter(i=>!look.includes(i)),x=>fit(anchor,x),.6);if(c)look.push(c)}
+    add('feet',.95);add('outer',clash?.7:P.outer);add('bag',P.bag);add('head',clash?.6:P.head);
+    for(let k=0;k<(clash?2:P.acc);k++){const accs=by('acc').filter(i=>!look.includes(i));const c=pickBy(accs,x=>fit(anchor,x),.6);if(c&&(!occ||occFit(c,occ)>=.3))look.push(c)}
     if(look.filter(Boolean).length<2){const hasF=look.some(i=>i&&slotOf(i)==='full'),hasTB=look.some(i=>i&&['top','bottom'].includes(slotOf(i))),rest=pool.filter(i=>!look.includes(i)&&!(hasF&&['top','bottom'].includes(slotOf(i)))&&!(hasTB&&slotOf(i)==='full'));if(rest.length)look.push(rest[Math.floor(Math.random()*rest.length)])}
     const ids=[...new Set(look.filter(Boolean).map(i=>i.id))],key=[...ids].sort().join();
     if(ids.length<2||seen.has(key))continue;seen.add(key);out.push(describeLocal(ids.map(id=>pool.find(p=>p.id===id)),brief))}
   return out;
 }
+const OCC_TIPS={
+  'Casual':['Keep accessories light: one piece is plenty.','Roll a sleeve or half-tuck the top for ease.','Comfortable shoes make the look.'],
+  'Outing':['Add one statement piece: earrings, a bag or a bold lip.','Pick shoes you can walk in all day.','A light layer saves you when the evening cools.'],
+  'Family-friendly':['Keep the silhouette relaxed and the hemline easy to sit in.','Soft colours near the face photograph beautifully.','Choose jewellery that will not catch on little hands.'],
+  'Wedding':['Pin the dupatta or pallu at the shoulder so it stays put.','Stack bangles in two or three tones from the outfit.','Pair with a low bun or braid and fresh flowers.']};
 function describeLocal(its,brief){
   const cols=[...new Set(its.map(i=>i.colors?.[0]?.name).filter(Boolean))].slice(0,3),tex=[...new Set(its.map(i=>i.texture).filter(Boolean))].slice(0,3),tags=[...new Set(its.flatMap(i=>i.tags||[]))].slice(0,2);
-  const anchor=its.find(i=>['full','top'].includes(slotOf(i)))||its[0];
-  const adj={cohesive:['Quiet','Tonal','Soft','Polished','Studio'],mismatch:['Clashing','Rebel','Collage','Off-key','Riot'],theme:['Character','Story','Stage','Masquerade','Legend']}[brief.mode];
-  const noun=brief.theme?brief.theme.split(' ').slice(-1)[0]:['study','edit','story','portrait','plate'][Math.floor(Math.random()*5)];
+  const anchor=its.find(i=>['full','top'].includes(slotOf(i)))||its[0],occ=brief.occ,ind=its.some(i=>wearOf(i)==='indian');
+  const adj={cohesive:['Quiet','Tonal','Soft','Polished','Sweet'],mismatch:['Clashing','Rebel','Collage','Off-key','Riot'],theme:['Character','Story','Stage','Masquerade','Legend']}[brief.mode];
+  const occNoun={'Casual':['day','weekend','coffee run'],'Outing':['outing','afternoon','night out'],'Family-friendly':['family day','lunch','gathering'],'Wedding':[ind?'shaadi':'celebration','mehendi','sangeet']}[occ];
+  const noun=brief.theme?brief.theme.split(' ').slice(-1)[0]:occNoun?occNoun[Math.floor(Math.random()*occNoun.length)]:['study','edit','story','portrait','plate'][Math.floor(Math.random()*5)];
   const name=`${adj[Math.floor(Math.random()*adj.length)]} ${noun}`.replace(/^./,c=>c.toUpperCase());
-  const why=brief.mode==='mismatch'?`Built to argue with itself: ${cols.join(' against ')||'contrasting colours'}${tex.length>1?`, ${tex.join(' next to ')}`:''}. The ${anchor?.name||'base piece'} holds the centre, so the clash reads as deliberate.`:`A ${cols.join(', ')||'tonal'} palette anchored by the ${anchor?.name||'base piece'}${tex.length?`, with ${tex.join(' and ')} keeping the textures in conversation`:''}.${brief.theme?` It is a quiet nod to “${brief.theme}”.`:''}`;
+  const forOcc=occ?` Picked for ${occ==='Family-friendly'?'a family-friendly day':occ==='Wedding'?'a wedding'+(ind?', in traditional Indian wear':''):occ.toLowerCase()==='outing'?'an outing':'a casual day'}.`:'';
+  const why=brief.mode==='mismatch'?`Built to argue with itself: ${cols.join(' against ')||'contrasting colours'}${tex.length>1?`, ${tex.join(' next to ')}`:''}. The ${anchor?.name||'base piece'} holds the centre, so the clash reads as deliberate.${forOcc}`:`A ${cols.join(', ')||'tonal'} palette anchored by the ${anchor?.name||'base piece'}${tex.length?`, with ${tex.join(' and ')} keeping the textures in conversation`:''}.${brief.theme?` It leans into “${brief.theme}”.`:''}${forOcc}`;
   const backdrop=isHex(mainHex(anchor))?mix(mainHex(anchor),brief.mode==='mismatch'?.7:.86):'#fde3ec';
-  return{name,items:its.map(i=>i.id),mood:(tags.join(', ')||({cohesive:'tonal and polished',mismatch:'a deliberate clash',theme:brief.theme||'in character'})[brief.mode]).slice(0,40),rationale:why,notes:['Let the anchor piece lead: keep everything else simpler.',brief.mode==='mismatch'?'Commit fully: confident posture sells a clash.':'Repeat one colour near the face to tie it together.','Finish with one detail only: a lip, a pin or a rolled sleeve.'],backdrop,mode:brief.mode,theme:brief.theme,occ:brief.occ,by:'local'};
+  const notes=OCC_TIPS[occ]||['Let the anchor piece lead: keep everything else simpler.',brief.mode==='mismatch'?'Commit fully: confident posture sells a clash.':'Repeat one colour near the face to tie it together.','Finish with one detail only: a lip, a pin or a rolled sleeve.'];
+  return{name,items:its.map(i=>i.id),mood:(tags.join(', ')||occ||({cohesive:'tonal and polished',mismatch:'a deliberate clash',theme:brief.theme||'in character'})[brief.mode]).slice(0,40),rationale:why,notes,backdrop,mode:brief.mode,theme:brief.theme,occ,by:'local'};
 }
 async function aiLooks(pool,brief){
   const sub=pool.length>220?pool.slice().sort(()=>Math.random()-.5).slice(0,220):pool;
   const clean=v=>String(v??'').replace(/[|\n\r]/g,' ').slice(0,60);
-  const lines=sub.map(i=>[i.id,slotOf(i),catOf(i)?.name,i.name,(i.colors||[]).map(c=>c.name||c.hex).join('/'),i.type,i.texture,i.pattern,i.silhouette,i.formality,(i.seasons||[]).join('/'),(i.tags||[]).join('/'),i.fav?'fav':'',i.flag?'flagged'+(i.flagNote?': '+i.flagNote:''):''].map(clean).join(' | '));
+  const lines=sub.map(i=>[i.id,slotOf(i),catOf(i)?.name,wearOf(i),i.name,(i.colors||[]).map(c=>c.name||c.hex).join('/'),i.type,i.texture,i.pattern,i.silhouette,i.formality,(i.seasons||[]).join('/'),(i.tags||[]).join('/'),i.fav?'fav':'',i.flag?'flagged'+(i.flagNote?': '+i.flagNote:''):''].map(clean).join(' | '));
   const modeText={cohesive:'COHESIVE: harmonious colour stories, matching formality, textures that belong together.',mismatch:'CREATIVE CLASH: deliberate, editorial clashes of print, era, texture and formality that still read as intentional costume. Say why each clash works.',theme:'THEMED COSTUME: interpret the theme vividly and inventively, using only these real pieces.'}[brief.mode];
   const prompt=`You are an avant-garde costume designer and personal stylist. Build ${brief.count} distinct costumes using ONLY pieces from the wardrobe list below.
 Brief: ${modeText}
-Theme: ${brief.theme||'none given'}. Occasion: ${brief.occ}.
+Theme: ${brief.theme||'none given'}. Occasion: ${brief.occ||'any'}${brief.occ==='Wedding'?' (an Indian wedding: build traditional Indian looks from pieces marked indian, such as sarees, lehengas and kurta suits, with dupattas, ethnic jewellery, juttis and potlis, whenever the wardrobe has them)':brief.occ==='Family-friendly'?' (modest, elegant, comfortable)':''}.
 ${brief.must.length?`Every costume MUST include these ids: ${brief.must.join(', ')}.`:''}
 ${brief.flagFirst?'Build each costume around at least one piece marked "flagged".':''}
 Rules: each costume has one "full" piece OR one "top" plus one "bottom"; at most one each of outer, feet, bag, head; up to 3 "acc". Vary pieces across costumes. Use only ids that appear in the list.
-Wardrobe (id | slot | category | name | colours | type | texture | pattern | silhouette | formality | seasons | tags | favourite | flag):
+Wardrobe (id | slot | category | wear | name | colours | type | texture | pattern | silhouette | formality | seasons | tags | favourite | flag):
 ${lines.join('\n')}
 Reply with ONLY JSON: {"looks":[{"name":"evocative costume title, 2-5 words","items":["id"],"mood":"3-5 words","rationale":"2-3 sentences: why it works (colour, silhouette, texture, story)","notes":["3 short styling tips: how to wear it, hair or make-up, one finishing touch"],"backdrop":"#rrggbb soft background for the lookbook plate"}]}`;
   const out=await AI.sample.json(prompt,{modelTier:'default',cache:false});
@@ -712,13 +806,14 @@ async function openItem(id){
   const cs=cats();
   openSheet(`<div class="ph2"><h3>Edit piece</h3><button class="ib" data-close aria-label="Close">${icon('x')}</button></div>
   <div class="cutbox" id="cutbox"><span style="color:var(--mute)">Loading…</span></div>
-  <div class="tools"><span style="font-size:13px;font-weight:600;color:var(--mute)">Cut strength</span><input type="range" id="tol" min="0" max="70" value="${it.cut||0}" aria-label="Background removal strength"><button class="btn" id="eraseT">${icon('erase')}Tap to erase</button><button class="ib" id="undoT" aria-label="Undo">${icon('undo')}</button><button class="btn pri" id="saveCut" disabled>Save image</button></div>
+  <div class="tools"><span style="font-size:13px;font-weight:600;color:var(--mute)">Cut strength</span><input type="range" id="tol" min="0" max="70" value="${it.cut||0}" aria-label="Background removal strength"><button class="btn" id="eraseT">${icon('erase')}Tap to erase</button><button class="ib" id="undoT" aria-label="Undo">${icon('undo')}</button><button class="btn pri" id="saveCut" disabled>Save image</button>${odReady()?`<button class="btn acc" id="aiCut">${icon('spark')}AI cut-out</button><button class="btn" id="aiRetag">${icon('spark')}Re-tag with AI</button>`:''}</div>
   <form class="form" id="itf">
     <label class="fld"><span>Name</span><input type="text" name="name" value="${esc(it.name)}" maxlength="60"></label>
     <div class="two"><label class="fld"><span>Category</span><select name="cat"><option value="">Uncategorised</option>${cs.map(c=>`<option value="${esc(c.id)}" ${c.id===it.cat?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label><label class="fld"><span>Type</span><input type="text" name="type" value="${esc(it.type)}" maxlength="60"></label></div>
     <div class="fld"><span>Colours</span><div class="cols">${(it.colors||[]).map(c=>`<span><i style="background:${isHex(c.hex)?c.hex:'#ccc'}"></i>${esc(c.name)}</span>`).join('')||'<span>Not detected</span>'}</div></div>
     <div class="two"><label class="fld"><span>Texture / fabric</span><input type="text" name="texture" value="${esc(it.texture)}"></label><label class="fld"><span>Pattern</span><input type="text" name="pattern" value="${esc(it.pattern)}"></label></div>
-    <div class="two"><label class="fld"><span>Silhouette</span><input type="text" name="silhouette" value="${esc(it.silhouette)}"></label><label class="fld"><span>Formality</span><select name="formality">${['','casual','smart','formal','costume'].map(f=>`<option ${f===it.formality?'selected':''} value="${f}">${f||'Not set'}</option>`).join('')}</select></label></div>
+    <div class="two"><label class="fld"><span>Silhouette</span><input type="text" name="silhouette" value="${esc(it.silhouette)}"></label><label class="fld"><span>Formality</span><select name="formality">${['','casual','smart','formal','festive','costume'].map(f=>`<option ${f===it.formality?'selected':''} value="${f}">${f||'Not set'}</option>`).join('')}</select></label></div>
+    <label class="fld"><span>Wear</span><select name="wear"><option value="">Same as category (${esc(WEAR[catOf(it)?.wear||'western'])})</option>${Object.entries(WEAR).map(([k,v])=>`<option value="${k}" ${it.wear===k?'selected':''}>${v}</option>`).join('')}</select></label>
     <label class="fld"><span>Style tags (comma separated)</span><input type="text" name="tags" value="${esc((it.tags||[]).join(', '))}"></label>
     <label class="fld"><span>Seasons (comma separated)</span><input type="text" name="seasons" value="${esc((it.seasons||[]).join(', '))}"></label>
     <label class="fld"><span>Notes</span><textarea name="notes" maxlength="500">${esc(it.notes)}</textarea></label>
@@ -733,28 +828,30 @@ async function openItem(id){
     let tt;$('#tol',p).oninput=e=>{clearTimeout(tt);tt=setTimeout(async()=>{try{const o=await getOrig(),v=Number(e.target.value);E.undo.push(E.canvas);E.canvas=v?(cutout(o,v)||trim(o)):trim(o);E.dirty=true;show()}catch{toast('Original photo unavailable')}},160)};
     $('#eraseT',p).onclick=()=>{E.erasing=!E.erasing;box.classList.toggle('erasing',E.erasing);$('#eraseT',p).classList.toggle('acc',E.erasing)};
     box.addEventListener('pointerdown',e=>{if(!E.erasing||!E.canvas||e.target!==E.canvas)return;const r=E.canvas.getBoundingClientRect(),sx=Math.floor((e.clientX-r.left)/r.width*E.canvas.width),sy=Math.floor((e.clientY-r.top)/r.height*E.canvas.height);const copy=document.createElement('canvas');copy.width=E.canvas.width;copy.height=E.canvas.height;copy.getContext('2d').drawImage(E.canvas,0,0);if(eraseAt(copy,sx,sy,22)){E.undo.push(E.canvas);E.canvas=copy;E.dirty=true;show()}});
+    $('#aiCut',p)&&($('#aiCut',p).onclick=async ev=>{const b=ev.currentTarget;b.disabled=true;b.lastChild.textContent='Cutting…';try{const o=scaled(await loadImg(Store.url(it.orig)),1024),c=await odCutout(o);if(c){E.undo.push(E.canvas);E.canvas=c;E.dirty=true;show()}else toast('The AI could not find a garment in this photo')}catch{toast('AI cut-out failed')}b.disabled=false;b.lastChild.textContent='AI cut-out'});
+    $('#aiRetag',p)&&($('#aiRetag',p).onclick=async ev=>{const b=ev.currentTarget;b.disabled=true;b.lastChild.textContent='Reading…';try{const cur=Store.docs.get(id),t=await odTag(E.canvas,cur.colors);await Store.put(id,{...cur,...t,name:cur.name});toast('Re-tagged');openItem(id)}catch{toast('AI tagging failed');b.disabled=false}});
     $('#undoT',p).onclick=()=>{if(E.undo.length){E.canvas=E.undo.pop();E.dirty=true;show()}};
     $('#saveCut',p).onclick=async ev=>{ev.target.disabled=true;try{const t=trim(E.canvas),nid=await Store.upload(await toBlob(t)),cur=Store.docs.get(id),old=cur.img;await Store.put(id,{...cur,img:nid,w:t.width,h:t.height,cut:Number($('#tol',p).value),colors:cur.ai?cur.colors:dominant(t)});Store.drop(old);E.dirty=false;toast('Image saved')}catch{toast('Could not save the image');ev.target.disabled=false}};
     const tog=(k,btn,on,off)=>{const cur=Store.docs.get(id),v=!cur[k];Store.put(id,{...cur,[k]:v});btn.classList.toggle('acc',v);btn.lastChild.textContent=v?on:off;if(k==='flag')$('#flagNoteF',p).hidden=!v};
     $('#favT',p).onclick=e=>tog('fav',e.currentTarget,'Favourite','Add to favourites');
     $('#flagT',p).onclick=e=>tog('flag',e.currentTarget,'Flagged','Flag');
-    $('#itf',p).onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),cur=Store.docs.get(id),list=k=>String(f.get(k)||'').split(',').map(s=>s.trim()).filter(Boolean).slice(0,8);await Store.put(id,{...cur,name:String(f.get('name')||'').trim()||cur.name,cat:String(f.get('cat')||''),type:String(f.get('type')||''),texture:String(f.get('texture')||''),pattern:String(f.get('pattern')||''),silhouette:String(f.get('silhouette')||''),formality:String(f.get('formality')||''),tags:list('tags'),seasons:list('seasons'),notes:String(f.get('notes')||''),flagNote:String(f.get('flagNote')||'')}).then(()=>{toast('Saved');closeSheet()}).catch(()=>{})};
+    $('#itf',p).onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),cur=Store.docs.get(id),list=k=>String(f.get(k)||'').split(',').map(s=>s.trim()).filter(Boolean).slice(0,8);await Store.put(id,{...cur,name:String(f.get('name')||'').trim()||cur.name,cat:String(f.get('cat')||''),type:String(f.get('type')||''),texture:String(f.get('texture')||''),pattern:String(f.get('pattern')||''),silhouette:String(f.get('silhouette')||''),formality:String(f.get('formality')||''),wear:String(f.get('wear')||''),tags:list('tags'),seasons:list('seasons'),notes:String(f.get('notes')||''),flagNote:String(f.get('flagNote')||'')}).then(()=>{toast('Saved');closeSheet()}).catch(()=>{})};
     $('#delIt',p).onclick=async()=>{if(!await confirmDlg(`Delete “${it.name}” from your wardrobe? Saved looks that use it will show without it.`))return;const cur=Store.docs.get(id);await Store.del(id);Store.drop(cur?.img);Store.drop(cur?.orig);closeSheet();toast('Piece deleted')};
     $('#retag',p)&&($('#retag',p).onclick=async ev=>{ev.target.disabled=true;ev.target.lastChild.textContent='Reading…';try{const t=await aiTag(E.canvas,(Store.docs.get(id).colors||[]).map(c=>c.hex).join(', '));const cur=Store.docs.get(id);const cl=Array.isArray(t?.colors)?t.colors.filter(c=>c&&isHex(c.hex)).slice(0,3):[];await Store.put(id,{...cur,name:String(t.name||cur.name).slice(0,60),cat:resolveCat(t.category,t.slot),type:String(t.type||''),texture:String(t.texture||''),pattern:String(t.pattern||''),silhouette:String(t.silhouette||''),formality:String(t.formality||''),seasons:Array.isArray(t.seasons)?t.seasons.map(String):[],tags:Array.isArray(t.styleTags)?t.styleTags.map(String).slice(0,6):[],colors:cl.length?cl.map(c=>({name:String(c.name||colorName(c.hex)),hex:c.hex})):cur.colors,ai:true});toast('Updated by Claude');openItem(id)}catch(e){aiOff(e);toast(aiMsg(e));ev.target.disabled=false}});
   });
 }
 
 function openCats(){
-  const draw=p=>{const cs=cats();$('#catlist',p).innerHTML=cs.map(c=>`<div class="catrow" data-id="${esc(c.id)}"><input value="${esc(c.name)}" aria-label="Category name" maxlength="40"><select aria-label="Where it sits on the body">${Object.entries(SLOTS).map(([k,v])=>`<option value="${k}" ${k===c.slot?'selected':''}>${esc(v)}</option>`).join('')}</select><button class="ib" data-delcat aria-label="Delete ${esc(c.name)}">${icon('trash')}</button></div>`).join('')||'<p style="color:var(--mute)">No categories yet.</p>'};
+  const draw=p=>{const cs=cats();$('#catlist',p).innerHTML=cs.map(c=>`<div class="catrow" data-id="${esc(c.id)}"><input value="${esc(c.name)}" aria-label="Category name" maxlength="40"><select aria-label="Where it sits on the body">${Object.entries(SLOTS).map(([k,v])=>`<option value="${k}" ${k===c.slot?'selected':''}>${esc(v)}</option>`).join('')}</select><label><input type="checkbox" data-wear ${c.wear==='indian'?'checked':''}>Indian</label><button class="ib" data-delcat aria-label="Delete ${esc(c.name)}">${icon('trash')}</button></div>`).join('')||'<p style="color:var(--mute)">No categories yet.</p>'};
   openSheet(`<div class="ph2"><h3>Categories</h3><button class="ib" data-close aria-label="Close">${icon('x')}</button></div>
-  <p style="color:var(--mute);margin-top:-6px">Make as many as you like. “Sits as” tells the stylist where the piece goes on the costume plate.</p>
-  <div class="catrow" style="border:0;font-size:13px;font-weight:600;color:var(--mute)"><span>Name</span><span>Sits as</span><span></span></div>
+  <p style="color:var(--mute);margin-top:-6px">Make as many as you like. “Sits as” tells the stylist where the piece goes on the costume plate. Tick “Indian” for traditional wear, so wedding looks use it.</p>
+  <div class="catrow" style="border:0;font-size:13px;font-weight:600;color:var(--mute)"><span>Name</span><span>Sits as</span><span>Wear</span><span></span></div>
   <div id="catlist"></div>
-  <form class="catrow" id="addcat" style="border:0;margin-top:10px"><input name="n" placeholder="New category, e.g. Saris" required maxlength="40" aria-label="New category name"><select name="s" aria-label="Sits as">${Object.entries(SLOTS).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('')}</select><button class="ib on" aria-label="Add category">${icon('plus')}</button></form>`,p=>{
+  <form class="catrow" id="addcat" style="border:0;margin-top:10px"><input name="n" placeholder="New category, e.g. Saris" required maxlength="40" aria-label="New category name"><select name="s" aria-label="Sits as">${Object.entries(SLOTS).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('')}</select><label><input type="checkbox" name="w">Indian</label><button class="ib on" aria-label="Add category">${icon('plus')}</button></form>`,p=>{
     draw(p);
-    p.addEventListener('change',e=>{const row=e.target.closest('.catrow[data-id]');if(!row)return;const id=row.dataset.id,c=Store.docs.get(id);if(!c)return;const name=$('input',row).value.trim()||c.name;Store.put(id,{...c,name,slot:$('select',row).value})});
+    p.addEventListener('change',e=>{const row=e.target.closest('.catrow[data-id]');if(!row)return;const id=row.dataset.id,c=Store.docs.get(id);if(!c)return;const name=$('input:not([type=checkbox])',row).value.trim()||c.name;Store.put(id,{...c,name,slot:$('select',row).value,wear:$('[data-wear]',row).checked?'indian':''})});
     p.addEventListener('click',async e=>{const b=e.target.closest('[data-delcat]');if(!b)return;const id=b.closest('.catrow').dataset.id,c=Store.docs.get(id),n=items().filter(i=>i.cat===id);if(!await confirmDlg(`Delete the “${c?.name}” category?${n.length?` Its ${n.length} piece${n.length>1?'s':''} will move to Uncategorised.`:''}`))return;for(const i of n){const{id:iid,...rest}=i;await Store.put(iid,{...rest,cat:''}).catch(()=>{})}await Store.del(id);if(S.cat===id)S.cat='all';draw(p)});
-    $('#addcat',p).onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),name=String(f.get('n')).trim();if(!name)return;const max=Math.max(0,...cats().map(c=>c.order??0));await Store.put(rid('cat'),{kind:'cat',name,slot:String(f.get('s')),order:max+1}).catch(()=>{});e.target.reset();draw(p)};
+    $('#addcat',p).onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),name=String(f.get('n')).trim();if(!name)return;const max=Math.max(0,...cats().map(c=>c.order??0));await Store.put(rid('cat'),{kind:'cat',name,slot:String(f.get('s')),wear:f.get('w')?'indian':'',order:max+1}).catch(()=>{});e.target.reset();draw(p)};
   });
 }
 
@@ -765,6 +862,31 @@ function picker({title,ids,selected,multi,onDone,extra=''}){
   ${multi?`<div class="row" style="justify-content:flex-end;margin-top:16px;position:sticky;bottom:0;background:var(--sheet);padding:10px 0"><button class="btn pri" id="pkDone">Done</button></div>`:''}`,p=>{
     p.addEventListener('click',e=>{const b=e.target.closest('[data-pk]');if(b){const id=b.dataset.pk;if(multi){sel.has(id)?sel.delete(id):sel.add(id);b.setAttribute('aria-pressed',sel.has(id))}else{closeSheet();onDone(id)}}const x=e.target.closest('[data-pkx]');if(x){closeSheet();onDone(null)}});
     $('#pkDone',p)&&($('#pkDone',p).onclick=()=>{closeSheet();onDone([...sel])});
+  });
+}
+
+/* ---------- AI sheet ---------- */
+function openAI(){
+  const st=OD.state,on=OD.on;
+  const body=!on?`<p>Turn on the AI stylist that runs <b>on this tablet</b>. Nothing is sent anywhere, and there's no account or cost.</p>
+    <ul style="margin:0;padding-left:20px;color:var(--mute)"><li>Clean cut-outs, even on busy backgrounds</li><li>Recognises dresses, tops, sarees, lehengas, kurtas, dupattas, jhumkas, juttis and more, and files them for you</li><li>Reads fabric, pattern, formality and style</li><li>Makes the occasion and theme actually change which pieces are picked</li></ul>
+    <p style="color:var(--mute);margin:0">The first time, it downloads about 220 MB, so connect to Wi-Fi. After that it works offline. Each photo takes a few seconds.</p>
+    <div class="row"><button class="btn acc" id="aiGo">${icon('spark')}Turn on AI</button></div>`
+  :st==='loading'?`<p>Getting the AI ready… <b>${OD.pct}%</b>. You can keep using the app; it finishes in the background. Keep this page open until it's done.</p><div class="bar"><i style="width:${OD.pct}%"></i></div>`
+  :st==='error'?`<p>The AI couldn't start.</p><p class="note" style="margin:0">${esc(OD.err||'Unknown problem')}</p><p style="color:var(--mute);margin:0">The first start needs an internet connection. Check your Wi-Fi and try again.</p><div class="row"><button class="btn acc" id="aiRetry">Try again</button><button class="btn" id="aiOff">Turn AI off</button></div>`
+  :`<p><b>AI is on</b> and works offline. New photos are cut out and tagged automatically.</p>
+    <div class="row"><button class="btn pri" id="aiAll">${icon('spark')}Tag my existing pieces</button></div>
+    <p style="color:var(--mute);margin:0;font-size:14px">Tags pieces that haven't been tagged yet and files the uncategorised ones. Pieces you've already filed stay in their categories.</p>
+    <div class="row"><button class="btn" id="aiOff">Turn AI off</button><button class="btn ghost danger" id="aiDel">${icon('trash')}Turn off and delete download</button></div>`;
+  openSheet(`<div class="ph2"><h3>AI stylist</h3><button class="ib" data-close aria-label="Close">${icon('x')}</button></div><div class="form">${body}</div>`,p=>{
+    const go=async()=>{OD.on=true;try{localStorage.setItem('christas-ai','on')}catch{}closeSheet();toast('Downloading the AI. Watch the AI button for progress.');const ok=await odLoad();toast(ok?'AI is ready':'AI could not start. Tap the AI button for details.')};
+    $('#aiGo',p)&&($('#aiGo',p).onclick=go);$('#aiRetry',p)&&($('#aiRetry',p).onclick=()=>{OD.state='off';go()});
+    const off=async del=>{OD.on=false;OD.state='off';try{localStorage.setItem('christas-ai','off')}catch{}if(del){try{for(const k of await caches.keys())if(/transformers/i.test(k))await caches.delete(k)}catch{}}aiBtn();closeSheet();toast(del?'AI turned off and its download removed':'AI turned off')};
+    $('#aiOff',p)&&($('#aiOff',p).onclick=()=>off(false));$('#aiDel',p)&&($('#aiDel',p).onclick=()=>off(true));
+    $('#aiAll',p)&&($('#aiAll',p).onclick=async e=>{const b=e.currentTarget;b.disabled=true;const list=items().filter(i=>!i.aiBy||!catOf(i));let n=0;
+      for(const it of list){b.lastChild.textContent=`Tagging ${++n} of ${list.length}…`;try{const im=await loadImg(Store.url(it.img)),c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext('2d').drawImage(im,0,0);const t=await odTag(c,it.colors),cur=Store.docs.get(it.id);if(!cur)continue;
+        await Store.put(it.id,{...cur,emb:t.emb,aiBy:'device',ai:true,cat:catOf(cur)?cur.cat:t.cat,wear:cur.wear||t.wear,formality:cur.formality||t.formality,pattern:cur.pattern||t.pattern,texture:cur.texture||t.texture,type:cur.type||t.type,tags:cur.tags?.length?cur.tags:t.tags,name:/^(img|image|photo|dsc|pxl|screenshot|whatsapp|\d)/i.test(cur.name||'')?t.name:cur.name})}catch(err){console.warn(err)}}
+      b.disabled=false;b.lastChild.textContent='Tag my existing pieces';toast(list.length?`Tagged ${list.length} piece${list.length>1?'s':''}`:'Everything is already tagged')});
   });
 }
 
@@ -856,10 +978,24 @@ async function generate(){
   let pool=items();if(brief.favOnly)pool=pool.filter(i=>i.fav||brief.must.includes(i.id));
   if(pool.length<2){toast(brief.favOnly?'Mark at least two favourites, or turn off “Favourites only”.':'Add at least two pieces first.');return}
   if(brief.mode==='theme'&&!brief.theme){$('#theme').focus();toast('Give the stylist a theme to work with.');return}
-  S.busy=true;S.results=[];renderResults();$('#genBtn').disabled=true;
+  if(brief.occ==='Wedding'&&!AI.sample&&!pool.some(i=>wearOf(i)==='indian'&&['full','top','bottom'].includes(slotOf(i))))toast('Tip: file your sarees, lehengas and suits into the Indian categories so weddings use them.');
+  S.busy=true;S.results=[];renderResults();$('#genBtn').disabled=true;if(OD.on&&OD.state==='loading'){const th=$('#results .thinking span');if(th)th.textContent='Waking up the AI stylist…'}
   let res=[];
   if(AI.sample){try{res=await aiLooks(pool,brief)}catch(e){aiOff(e);if(e?.code!=='cancelled')toast(aiMsg(e))}}
-  if(!res.length)res=localLooks(pool,brief);
+  if(!res.length){
+    let z=()=>0;
+    if(OD.on&&OD.state!=='ready')await odLoad();
+    if(odReady()&&(brief.theme||brief.occ)){
+      try{
+        const miss=pool.filter(i=>!(Array.isArray(i.emb)&&i.emb.length));
+        if(miss.length){const th=$('#results .thinking span');await ensureVecs(miss,n=>{if(th)th.textContent=`AI is studying your pieces… ${n} of ${miss.length}`})}
+        const [tv]=await odTextVecs([[brief.theme,OCCP[brief.occ]?.prompt].filter(Boolean).join(', ')]);
+        const sims=new Map(pool.filter(i=>i.emb?.length).map(i=>[i.id,dot(i.emb,tv)])),vals=[...sims.values()],mean=vals.reduce((a,b)=>a+b,0)/(vals.length||1),sd=Math.sqrt(vals.reduce((a,b)=>a+(b-mean)**2,0)/(vals.length||1))||1;
+        z=i=>sims.has(i.id)?Math.max(-2,Math.min(2,(sims.get(i.id)-mean)/sd))*.45:0;
+      }catch(e){console.warn(e)}
+    }
+    res=localLooks(pool,brief,z);
+  }
   S.busy=false;$('#genBtn').disabled=false;S.results=res;renderResults();
   if(!res.length)toast('Not enough variety to build a look yet: add tops, bottoms or dresses.');
   if(innerWidth<1100)$('#results').scrollIntoView({behavior:'smooth',block:'start'});
@@ -876,6 +1012,7 @@ document.addEventListener('click',async e=>{
   else if(d.act==='sel-flag'){const n=S.sel.size;await bulkApply(it=>({...it,flag:true}));toast(`${n} flagged`)}
   else if(d.act==='sel-del'){const ids=[...S.sel];if(!await confirmDlg(`Delete ${ids.length} piece${ids.length>1?'s':''} from your wardrobe?`))return;for(const id of ids){const it=Store.docs.get(id);await Store.del(id);Store.drop(it?.img);Store.drop(it?.orig)}S.sel=new Set();schedule();toast('Deleted')}
   else if(d.act==='settings')openSettings();
+  else if(d.act==='ai')openAI();
   else if(d.act==='pick-lib')$('#fLib').click();
   else if(d.act==='pick-cam')$('#fCam').click();
   else if(d.act==='cats')openCats();
@@ -889,7 +1026,7 @@ document.addEventListener('click',async e=>{
   else if(d.f&&t.closest('#lbFilter')){S.lf=d.f;renderLookbook()}
   else if(d.m){S.mode=d.m;$$('#mode button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===S.mode))}
   else if(d.n){S.count=Number(d.n);$$('#count button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.n===d.n))}
-  else if(d.occ){S.occ=d.occ;$$('#occ .chip').forEach(b=>b.setAttribute('aria-pressed',b.dataset.occ===S.occ))}
+  else if(d.occ){S.occ=S.occ===d.occ?'':d.occ;$$('#occ .chip').forEach(b=>b.setAttribute('aria-pressed',b.dataset.occ===S.occ))}
   else if(d.preset){$('#theme').value=d.preset;if(S.mode==='cohesive'){S.mode='theme';$$('#mode button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m==='theme'))}}
   else if(d.save)saveResult(Number(d.save));
   else if(d.showr!==undefined)showcase(S.results.map((_,i)=>'r:'+i),Number(d.showr),true);
@@ -919,7 +1056,7 @@ addEventListener('hashchange',route);
 /* ---------- boot ---------- */
 if(!window.claude&&'serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}
 async function boot(){
-  route();render();renderResults();
+  route();render();renderResults();aiBtn();if(OD.on)setTimeout(()=>odLoad(),1500);
   let db=null,user=null,assets=null,sample=null;
   if(window.claude?.use){
     try{[db,user,assets,sample,downloads]=await Promise.all(['db','user','assets','sample','downloads'].map(n=>claude.use(n).catch(()=>null)))}catch{}
